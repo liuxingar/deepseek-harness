@@ -1,0 +1,7 @@
+users:
+  operator:
+    disabled: false
+    displayname: Harness operator
+    password: REPLACE_WITH_ARGON2ID_HASH
+    email: operator@example.test
+    groups: []

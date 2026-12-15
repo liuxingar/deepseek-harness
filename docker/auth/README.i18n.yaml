@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docker/auth/README.md
+/sign-in-to-harness-with-a-username-and-password:
+  en: 8e72f81cdd43443b
+  zh: 486c224e9e572f4b
+/sign-in-to-harness-with-a-username-and-password/prepare-domains-and-configuration:
+  en: 17bb6a4b44a018e9
+  zh: 0aa2c707505daace
+/sign-in-to-harness-with-a-username-and-password/start-the-services:
+  en: 4576b4058de98644
+  zh: 1ba951b10487d907
+/sign-in-to-harness-with-a-username-and-password/integration-and-verification:
+  en: 4bd5a7d5f92819d0
+  zh: ab1462af6f46e08a

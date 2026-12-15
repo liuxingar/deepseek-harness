@@ -3,7 +3,7 @@
 # 参考官方仓库 https://github.com/deepseek-ai/deepseek-harness
 
 # ---- 构建阶段 ----
-FROM node:22-slim AS builder
+FROM node:24-slim AS builder
 
 # node-pty 等原生模块编译需要 python3 / make / g++
 RUN apt-get update && \
@@ -16,20 +16,13 @@ RUN apt-get update && \
 # 下载，也不会触发运行时 pnpm install。
 ENV HOME=/app
 
-# 启用 corepack 并锁定 pnpm 版本
-# 注意：如果上游 package.json 的 packageManager 字段升级了 pnpm，需同步更新此行
-# corepack 需联网下载 pnpm：偶发网络/TLS 抖动会让该步骤直接失败，故做有限重试（最多 3 次）
-RUN for i in 1 2 3; do \
-      corepack enable && corepack prepare pnpm@11.7.0 --activate && exit 0; \
-      echo "corepack prepare pnpm@11.7.0 failed (attempt $i/3), retrying in 5s" >&2; \
-      sleep 5; \
-    done; \
-    echo "corepack prepare pnpm@11.7.0 failed after 3 attempts" >&2; exit 1
-
 WORKDIR /app
 
 # 复制全部源码（.dockerignore 控制排除项）
 COPY . .
+
+# 使用 checkout 的 packageManager 版本，随上游 lockfile 一起更新。
+RUN corepack enable && corepack install
 
 # 构建脚本 scripts/build.ts 会调用 git rev-parse HEAD 获取 commit hash 注入前端版本信息，
 # 但 .dockerignore 排除了 .git 目录，导致容器内无 git 仓库而构建失败。
@@ -47,10 +40,11 @@ RUN git init && \
 # 好处：上游重构这些文件不再影响构建。
 
 # 安装依赖 + 构建
+RUN node --test docker/auth/proxy-auth.test.mjs
 RUN pnpm install --frozen-lockfile && pnpm run build
 
 # 减小最终镜像体积：构建产物就绪后清理运行时不需要的内容
-# （测试/快照/文档/website 源码/sourcemap/缓存。dsh 用 tsx 跑源码，
+# （测试/快照/文档/website 源码/sourcemap/缓存。
 #  这些只在开发/测试用，删掉不影响运行，能显著减小 pull 下载量）
 RUN find /app -type d \( -name tests -o -name '__snapshots__' -o -name 'e2e' -o -name 'fixtures' \) -prune -exec rm -rf {} + ; \
     find /app -type f \( -name '*.spec.ts' -o -name '*.test.ts' -o -name '*.e2e.ts' -o -name '*.map' \) -delete ; \
@@ -59,15 +53,9 @@ RUN find /app -type d \( -name tests -o -name '__snapshots__' -o -name 'e2e' -o 
     true
 
 # ---- 运行阶段（更小的最终镜像）----
-FROM node:22-slim
+FROM node:24-slim
 
-# corepack 需联网下载 pnpm：偶发网络/TLS 抖动会让该步骤直接失败，故做有限重试（最多 3 次）
-RUN for i in 1 2 3; do \
-      corepack enable && corepack prepare pnpm@11.7.0 --activate && exit 0; \
-      echo "corepack prepare pnpm@11.7.0 failed (attempt $i/3), retrying in 5s" >&2; \
-      sleep 5; \
-    done; \
-    echo "corepack prepare pnpm@11.7.0 failed after 3 attempts" >&2; exit 1
+RUN corepack enable
 
 # 运行时仍需要 git（部分插件操作会用到）
 RUN apt-get update && \
@@ -76,7 +64,7 @@ RUN apt-get update && \
 
 # 先创建 dsh 用户（COPY --chown 需要目标用户已存在）
 RUN groupadd -r dsh && useradd -r -g dsh -d /app dsh && \
-    mkdir -p /workspace && chown dsh:dsh /workspace
+    mkdir -p /workspace /data && chown dsh:dsh /workspace /data
 
 # 只从 builder 阶段复制构建产物；COPY 时直接设置属主为 dsh。
 # 注意：不能在 COPY 后再 chown -R /app——那会产生一个与 COPY 层
@@ -97,8 +85,7 @@ EXPOSE 3080
 # 健康检查：只要求服务有 HTTP 响应即可（dsh web 根路径需要 token 才返回 2xx，
 # 无 token 会返回 401/404，但说明服务在运行，视为健康）
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \
-  CMD node -e "fetch('http://127.0.0.1:3080').catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://' + require('node:os').hostname() + ':3080').catch(() => process.exit(1))"
 
 # 入口脚本负责修正挂载卷权限并以 dsh 用户启动 dsh web
-# （--patch 让 Web UI 监听 0.0.0.0，局域网才能访问）
 ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]

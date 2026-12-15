@@ -8,11 +8,11 @@
 #    注意：!!js 必须是"标量"，所以整个 JS 表达式用双引号包裹（不能以 [ 开头写成 flow 序列，否则解析失败）
 - id: webserver
   config:
-    host: '0.0.0.0'
+    host: !!js process.env.DSH_BIND_HOST || '127.0.0.1'
     port: 3080
 - id: connection
   config:
-    trustedHosts: !!js "[...(process.env.DSH_TRUSTED_HOSTS || '').split(',').map(s => s.trim()).filter(Boolean), ...ctx.webRuntime.trustedHosts]"
+    trustedHosts: !!js "[...(process.env.DSH_TRUSTED_HOSTS || '').split(',').map(s => s.trim()).filter(Boolean), ...ctx.webStartup.trustedHosts]"
 
 # 3. 分离「参数配置」与「对话固化数据」的挂载路径
 #    参数配置（settings / .credentials.yaml / profiles）留在 DSH_HOME=/app/.dsh；

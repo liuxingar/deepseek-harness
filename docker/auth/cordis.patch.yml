@@ -1,0 +1,9 @@
+- id: web-runtime
+  config:
+    openBrowser: false
+    printUrl: false
+- insert:
+    - id: docker-gateway-auth
+      name: './proxy-auth.mjs'
+      config:
+        readSecret: !!js "() => process.env.DSH_PROXY_SECRET"

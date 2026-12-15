@@ -56,9 +56,14 @@ if [ -n "$LAN_URL" ]; then
   echo "entrypoint: 启动日志将显示外部可达地址 $DSH_LAN_URL（官方 --public-url）" >&2
 fi
 
-# 直接用 node 启动 dsh web，绕过 pnpm。
-# package.json 里 "dsh": "node --import tsx/esm apps/cli/src/bin.ts"，
-# 直接用 node 跑完全等价，但避免了 pnpm 的运行时依赖检查（会触发
-# pnpm install -> ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY）。
-# 也不需要 corepack 下载 pnpm，启动更快更稳定。
-exec su -s /bin/sh dsh -c "export HOME=/app && cd /app && exec node --import tsx/esm apps/cli/src/bin.ts web --patch /app/docker-patch.yml $LAN_URL"
+export DSH_BIND_HOST="$(node -p "Object.values(require('node:os').networkInterfaces()).flat().find(entry => entry.family === 'IPv4' && !entry.internal)?.address ?? '127.0.0.1'")"
+
+AUTH_PATCH=''
+case "${DSH_AUTH_MODE:-token}" in
+  token) ;;
+  gateway) AUTH_PATCH='--patch /app/docker/auth/cordis.patch.yml' ;;
+  *) echo 'entrypoint: DSH_AUTH_MODE must be token or gateway' >&2; exit 1 ;;
+esac
+
+# 镜像构建已生成 CLI 产物，启动时直接运行。
+exec su -s /bin/sh dsh -c "export HOME=/app && cd /app && exec node --no-experimental-strip-types apps/cli/lib/bin.js --profile web --patch /app/docker-patch.yml $AUTH_PATCH $LAN_URL"

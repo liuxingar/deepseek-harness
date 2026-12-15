@@ -81,6 +81,8 @@ git push
    ```
 5. 浏览器打开 `http://NAS的IP:3080`。
 
+需要固定入口和账号密码登录时，使用 [Caddy + Authelia 部署说明](docker/auth/README.zh.md)。
+
 以后更新镜像：
 ```bash
 docker compose pull
@@ -92,7 +94,7 @@ docker compose up -d
 | 事项 | 说明 |
 |------|------|
 | 上游处于开发者预览 | 可能有破坏性变更；自动构建 latest 可能拉到不稳定版本。生产环境建议用 `ghcr.io/用户名/deepseek-harness:<commit-sha>` 固定版本 |
-| pnpm 版本 | Dockerfile 里 pin 了 `pnpm@11.7.0`；如果上游 `package.json` 的 `packageManager` 字段升级，需同步更新 Dockerfile 里的版本，否则构建可能失败 |
+| 构建运行时 | Dockerfile 使用 Node.js 24，Corepack 按 checkout 中 `package.json` 的 `packageManager` 安装 pnpm |
 | 构建时间 | 多架构（amd64+arm64）构建约 10–20 分钟；如果你的 NAS 是 x86，可以把 workflow 里 `platforms` 改成只 `linux/amd64` 加速 |
 | Actions 额度 | 公开仓库免费；私有仓库有每月分钟数限制。Fork 公开仓库默认是公开的 |
 | 合并冲突 | 上游未来如果也加了 Dockerfile 等同名文件，定时同步可能冲突，需手动处理 |

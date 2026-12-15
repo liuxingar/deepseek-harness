@@ -1,0 +1,35 @@
+server:
+  address: tcp://:9091/
+
+authentication_backend:
+  password_reset:
+    disable: true
+  password_change:
+    disable: true
+  file:
+    path: /config/users.yml
+
+access_control:
+  default_policy: deny
+  rules:
+    - domain: dsh.example.test
+      policy: one_factor
+
+session:
+  cookies:
+    - domain: example.test
+      authelia_url: https://auth.example.test:8443
+      default_redirection_url: https://dsh.example.test:8443
+
+regulation:
+  max_retries: 3
+  find_time: 2 minutes
+  ban_time: 5 minutes
+
+storage:
+  local:
+    path: /state/db.sqlite3
+
+notifier:
+  filesystem:
+    filename: /state/notifications.txt

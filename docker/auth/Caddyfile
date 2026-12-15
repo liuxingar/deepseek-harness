@@ -1,0 +1,57 @@
+(harness_tls) {
+	tls {
+		issuer {$DSH_TLS_ISSUER:internal}
+	}
+}
+
+https://{$DSH_AUTH_HOST} {
+	import harness_tls
+	reverse_proxy authelia:9091
+}
+
+(harness_backend) {
+	header_up X-Dsh-Gateway-Key {$DSH_PROXY_SECRET}
+}
+
+https://{$DSH_APP_HOST} {
+	import harness_tls
+
+	route {
+		request_header -Remote-User
+		request_header -X-Dsh-Gateway-Key
+
+		@private path /.dsh-gateway-session /connect
+		respond @private 404
+		@launchToken {
+			path / /index.html
+			query token=*
+		}
+		respond @launchToken 404
+
+		forward_auth authelia:9091 {
+			uri /api/authz/forward-auth
+			copy_headers Remote-User
+		}
+		@missingIdentity not header Remote-User *
+		respond @missingIdentity 401
+
+		redir /index.html / 302
+		@entry {
+			method GET
+			path /
+		}
+		reverse_proxy @entry dsh-web:3080 {
+			import harness_backend
+			@needsSession status 401
+			handle_response @needsSession {
+				rewrite * /.dsh-gateway-session?
+				reverse_proxy dsh-web:3080 {
+					import harness_backend
+				}
+			}
+		}
+		reverse_proxy dsh-web:3080 {
+			import harness_backend
+		}
+	}
+}
