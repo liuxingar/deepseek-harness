@@ -50,7 +50,7 @@ git push
 - 保存
 
 ### 4. 首次手动触发构建
-进入仓库 → **Actions** → 左侧选 **Build and Push Docker Image** → 右侧 **Run workflow** → 选 master 分支 → 运行。
+进入仓库 → **Actions** → 左侧选 **Build and Push Docker Image** → 右侧 **Run workflow** → 选 master 分支 → 运行。`sync_upstream` 默认勾选，会先同步官方 master。取消勾选可单独重建 fork 当前版本。
 
 构建约 10–20 分钟（多架构 arm64 较慢）。成功后在仓库主页右侧 **Packages** 能看到镜像。
 
@@ -65,7 +65,9 @@ git push
 在你的 Fork 仓库主页，分支名旁边会出现 **Sync fork** 按钮（当上游有更新时），点 **Update branch**，push 到 master 后 Actions 自动构建新镜像。
 
 ### 方式 B：定时自动同步（全自动）
-工作流已配置每天北京时间 05:00（UTC 21:00）自动 `git merge upstream/master` 并构建。如果合并冲突，会跳过并发 warning，需要你手动处理。
+工作流每天北京时间 05:00（UTC 21:00）同步官方 master。保留在 fork 中的文件如有合并冲突，构建会停止并列出冲突文件。
+
+每次发布 GHCR 前，Actions 都启动刚构建的镜像。检查匿名访问被拒绝，并用模拟的已认证网关请求验证 Harness 首页和 WebSocket。旧版镜像还会验证原生 Cookie 换发。检查失败时，Actions 不发布候选镜像。
 
 > 注意：GitHub Actions 用 `GITHUB_TOKEN` push 不会再次触发工作流（防循环），所以定时任务里同步和构建在同一个 job 里完成。
 

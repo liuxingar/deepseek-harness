@@ -1,6 +1,6 @@
 # 登录验证证据
 
-基线为 fork `762d82e34c51e9494420b849b5d7ff7d69a84c7a` 加本次工作区差异。验证日期为 2026-12-15，环境为 Windows x64、Node.js 24.19.0、pnpm 11.28.5、Caddy 2.11.9。测试使用临时账号名和随机密钥，索引只记录结果摘要。涉及认证插件、反向代理规则、Compose 网络或依赖版本的变更，需要复验关联条目。
+原部署证据对应引入账号密码登录的提交。工作流变更证据对应同一 fork 加新增的镜像登录检查。验证使用 Windows x64、Node.js 24.19.0、pnpm 11.28.5、Caddy 2.11.9 及临时账号和随机密钥。涉及认证插件、反向代理规则、Compose 网络或依赖版本的变更，需要复验关联条目。
 
 | 证据 | 有效性 | 存储 | 验证和结果 |
 | --- | --- | --- | --- |
@@ -12,5 +12,7 @@
 | AUTH-006 | ACTIVE | CURRENT | `pnpm run build` 的十道构建检查全部通过，包含 Host、Client 和 Web 构建及类型检查。产物版本为 `0.2.2-rc.1`，适用于当前 Windows checkout。 |
 | AUTH-007 | ACTIVE | CURRENT | 在独立临时目录启动构建后的 Harness CLI 并加载认证 overlay。真实 HTTP 请求验证了未认证的路由和 API 返回 401、可信网关请求换发原生 Secure Cookie、已签发 Cookie 在 Harness 进程重启后仍可认证首页。 |
 | AUTH-008 | ACTIVE | CURRENT | 检查了 Actions 构建步骤使用 checkout 的实际提交生成 GHCR 镜像标签和 OCI revision，以及 NAS Compose 从 GHCR 拉镜像且没有本地构建项。运行 Docker 构建前执行的三项网关插件测试在本地通过。 |
+| AUTH-009 | ACTIVE | CURRENT | 2026-12-16 用编译后的 fork Harness 运行 [镜像登录检查](../docker/auth/smoke.mjs)。未认证请求和无效密钥被拒绝，旧版网关成功换发 Secure Cookie，首页和 WebSocket 均可访问。模拟的新版 Provider 路径也通过，缺少换发入口的对照场景正常失败。 |
+| AUTH-010 | ACTIVE | CURRENT | 2026-12-16 用临时 Git 仓库验证工作流的同步步骤。上游相同、仅上游工作流冲突、fork 保留文件冲突三种场景均按预期处理。 |
 
-待验证范围为 NAS 上的 Docker 镜像构建、真实账号登录、真实 Authelia 会话下的 Harness 重启和退出。退出对已经建立的 WebSocket 的行为见 [部署说明](../docker/auth/README.zh.md)。
+待验证范围为新版工作流在 Actions 上合并并构建官方 master，以及对该 Linux 镜像运行网关登录检查。NAS 上的新版本实际登录和会话恢复需在升级后验证。退出对已经建立的 WebSocket 的行为见 [部署说明](../docker/auth/README.zh.md)。

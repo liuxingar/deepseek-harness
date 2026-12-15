@@ -2,12 +2,17 @@ name: Build and Push Docker Image
 
 # 触发条件：
 #   1. push 到 master（包括你手动 Sync fork 后的推送）
-#   2. 手动触发（Actions 页面点 Run workflow）
+#   2. 手动触发，默认同步上游
 #   3. 每天定时同步上游并构建
 on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      sync_upstream:
+        description: Sync deepseek-ai/deepseek-harness before building
+        type: boolean
+        default: true
   schedule:
     - cron: '0 21 * * *'   # 每天 UTC 21:00 = 北京时间 05:00
 
@@ -17,50 +22,50 @@ permissions:
 
 jobs:
   sync-and-build:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    concurrency:
+      group: harness-image-master
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.event_name == 'schedule' && 'master' || github.sha }}
+          ref: master
 
-      # 仅在定时触发时自动同步上游；手动/push 触发不做同步
-      # 通过比较 merge 前后的 commit hash 判断是否有实际更新
-      - name: Sync upstream (scheduled only)
+      - name: Sync upstream
         id: sync
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.sync_upstream)
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
-          git remote add upstream https://github.com/deepseek-ai/deepseek-harness.git || true
-          git fetch upstream master
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          BEFORE=$(git rev-parse HEAD)
-          # 自动合并官方更新。说明：
-          #  - 官方源码我们零改动，冲突只来自「我们删除了官方 workflow 文件、官方又修改了它们」
-          #    （modify/delete 冲突，-X theirs 无法自动解决）。
-          #  - 因此 merge 一旦失败，统一以官方版本（theirs）强制解决并提交；
-          #    合并完成后下方 find 会再次清理掉官方 workflow，只保留 docker-build.yml。
-          git merge -X theirs upstream/master --no-edit || {
-            echo "::warning::auto-resolving upstream conflicts with theirs (keeps upstream code)";
-            git checkout --theirs -- . 2>/dev/null || true;
-            git add -A;
-            git commit --no-edit || true;
-          }
-          AFTER=$(git rev-parse HEAD)
-          if [ "$BEFORE" != "$AFTER" ]; then
-            echo "updated=true" >> $GITHUB_OUTPUT
-            echo "New upstream commits detected, syncing..."
-            # 同步后自动删除上游自带的无关工作流，只保留 docker-build.yml
-            find .github/workflows -type f ! -name 'docker-build.yml' -delete 2>/dev/null || true
-            git add -A
-            git diff --cached --quiet || git commit -m "chore: remove upstream workflows, keep only docker-build"
-            # 推送失败不要静默：此前 `|| echo "Nothing to push"` 会掩盖真实错误
-            git push || echo "::warning::push to origin/master failed; the build below still uses the local merge"
-          else
-            echo "updated=false" >> $GITHUB_OUTPUT
+          git fetch https://github.com/deepseek-ai/deepseek-harness.git refs/heads/master
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "updated=false" >> "$GITHUB_OUTPUT"
             echo "No new upstream commits. Building the current checkout."
+            exit 0
           fi
+
+          if ! git merge --no-ff --no-commit FETCH_HEAD; then
+            git rev-parse --verify -q MERGE_HEAD >/dev/null || exit 1
+            conflicts=$(git diff --name-only --diff-filter=U -- . ':(exclude,glob).github/workflows/**')
+            workflow_conflict=$(git diff --name-only --diff-filter=U -- .github/workflows/docker-build.yml)
+            if [ -n "$conflicts$workflow_conflict" ]; then
+              git diff --name-only --diff-filter=U
+              git merge --abort
+              echo "::error::Upstream merge has conflicts in files retained by the fork."
+              exit 1
+            fi
+          fi
+          # The fork runs only its Docker workflow.
+          find .github/workflows -type f ! -path '.github/workflows/docker-build.yml' -delete
+          git add -A -- .github/workflows
+          git commit --no-edit
+          echo "updated=true" >> "$GITHUB_OUTPUT"
 
       - name: Resolve image revision
         id: revision
@@ -70,6 +75,37 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Build candidate
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          labels: |
+            org.opencontainers.image.revision=${{ steps.revision.outputs.sha }}
+          tags: ghcr.io/${{ github.repository_owner }}/deepseek-harness:${{ steps.revision.outputs.sha }}
+
+      - name: Verify gateway login in the candidate image
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/deepseek-harness:${{ steps.revision.outputs.sha }}
+        run: |
+          DSH_PROXY_SECRET=$(openssl rand -hex 32)
+          export DSH_PROXY_SECRET
+          container=$(docker run -d -p 127.0.0.1::3080 \
+            -e DSH_PROXY_SECRET \
+            -e DSH_AUTH_MODE=gateway \
+            -e DSH_TELEMETRY_DISABLED=1 \
+            -e DSH_TRUSTED_HOSTS=harness-auth-smoke.example.test:36162 \
+            -e DSH_LAN_URL=https://harness-auth-smoke.example.test:36162 \
+            -e DEEPSEEK_API_KEY=keyless-gateway-smoke \
+            "$IMAGE")
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          address=$(docker port "$container" 3080/tcp)
+          node docker/auth/smoke.mjs "${address##*:}" || {
+            docker logs --tail 50 "$container" 2>&1 | sed -E 's/(token=)[^[:space:]]+/\1[redacted]/g'
+            exit 1
+          }
+
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
@@ -77,30 +113,35 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
-        id: build
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64
-          push: true
-          labels: |
-            org.opencontainers.image.revision=${{ steps.revision.outputs.sha }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/deepseek-harness:latest
-            ghcr.io/${{ github.repository_owner }}/deepseek-harness:${{ steps.revision.outputs.sha }}
-            ghcr.io/${{ github.repository_owner }}/deepseek-harness:${{ github.ref_name }}
+      - name: Publish tested image
+        id: publish
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/deepseek-harness
+          REVISION: ${{ steps.revision.outputs.sha }}
+          SYNCED: ${{ steps.sync.outputs.updated }}
+        run: |
+          if [ "$SYNCED" = true ]; then
+            git push origin HEAD:refs/heads/master
+          fi
+          remote=$(git ls-remote origin refs/heads/master | cut -f1)
+          if [ "$remote" != "$REVISION" ]; then
+            echo "::error::Fork master changed while the candidate was being built."
+            exit 1
+          fi
+          docker push "$IMAGE:$REVISION"
+          docker tag "$IMAGE:$REVISION" "$IMAGE:master"
+          docker push "$IMAGE:master"
+          docker tag "$IMAGE:$REVISION" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
 
-      # 仅在「定时同步 + 有实际上游更新 + 构建成功」时发送 MeoW 通知
-      # （替代原邮件通知；通知失败不影响构建结果）
       - name: Notify MeoW
-        if: github.event_name == 'schedule' && steps.sync.outputs.updated == 'true' && steps.build.outcome == 'success'
+        if: steps.sync.outputs.updated == 'true' && steps.publish.outcome == 'success'
         continue-on-error: true
         run: |
           node -e '
             const payload = {
               title: "DeepSeek Harness 镜像更新构建成功",
-              msg: "上游 deepseek-ai/deepseek-harness 有新更新，已自动同步并构建成功。\n"
+              msg: "上游 deepseek-ai/deepseek-harness 有新更新，已同步、构建和网关登录检查已通过。\n"
                 + "镜像地址：ghcr.io/liuxingar/deepseek-harness:latest\n"
                 + "Commit：${{ steps.revision.outputs.sha }}\n"
                 + "构建详情：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n"
@@ -127,7 +168,7 @@ jobs:
           node -e '
             const payload = {
               title: "DeepSeek Harness 镜像构建失败",
-              msg: "自动构建失败，latest 镜像未更新（群晖仍为旧镜像）。\n"
+              msg: "同步、构建、登录检查或发布步骤出现错误，请查看构建详情。\n"
                 + "触发方式：${{ github.event_name }}\n"
                 + "Commit：${{ github.sha }}\n"
                 + "构建详情：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\n"
