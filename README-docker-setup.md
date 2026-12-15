@@ -108,3 +108,5 @@ docker compose up -d
 | `.github/workflows/docker-build.yml` | GitHub Actions 自动构建+同步 | ✅ 必须 |
 | `docker-compose.yml` | NAS 拉镜像运行 | ❌ NAS 用（可选提交） |
 | `.env.example` | NAS 环境变量模板 | ❌ NAS 用（可选提交） |
+
+<!-- build verification trigger: 2026-12-15 -->
