@@ -8,13 +8,20 @@ import { createInterface } from 'node:readline'
 const phase = process.argv[2]
 assert.ok(phase === 'login' || phase === 'restore')
 const cookie = 'dsh_browser_smoke=authenticated'
+let sawNavigation = false
+let restoredCookie = false
 const server = createServer((request, response) => {
+  if (request.url !== '/profile-check') {
+    response.writeHead(404).end()
+    return
+  }
+  sawNavigation = true
+  restoredCookie = request.headers.cookie?.split('; ').includes(cookie) ?? false
   if (phase === 'login') {
     response.setHeader('set-cookie', `${cookie}; Max-Age=3600; HttpOnly; Path=/`)
   }
-  const signedIn = request.headers.cookie?.split('; ').includes(cookie)
   response.setHeader('content-type', 'text/html')
-  response.end(phase === 'login' || signedIn ? '<h1>Browser session verified</h1>' : '<h1>Login required</h1>')
+  response.end('<h1>Browser profile fixture</h1>')
 })
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
@@ -51,10 +58,11 @@ try {
   assert.ok(tools.some(tool => tool.name === 'browser_navigate'))
   const result = await call('tools/call', {
     name: 'browser_navigate',
-    arguments: { url: `http://127.0.0.1:${server.address().port}/` },
+    arguments: { url: `http://127.0.0.1:${server.address().port}/profile-check` },
   })
   assert.ok(!result.isError, JSON.stringify(result))
-  assert.match(JSON.stringify(result.content), /Browser session verified/u)
+  assert.ok(sawNavigation, 'Chromium must reach the fixture')
+  assert.equal(restoredCookie, phase === 'restore', 'Only the recreated container must send the stored Cookie')
   await call('tools/call', { name: 'browser_close', arguments: {} })
   console.log(`Browser profile smoke passed (${phase}).`)
 } finally {
