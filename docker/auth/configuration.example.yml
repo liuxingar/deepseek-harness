@@ -16,6 +16,10 @@ access_control:
       policy: one_factor
 
 session:
+  # Optional overrides for Authelia's default session durations.
+  # inactivity: 5m
+  # expiration: 1h
+  # remember_me: 1M
   cookies:
     - domain: example.test
       authelia_url: https://auth.example.test:8443

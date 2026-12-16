@@ -19,7 +19,7 @@ docker run --rm -it authelia/authelia:4.39.28 authelia crypto hash generate argo
 
 ## 启动
 
-从仓库根目录运行。默认从 GHCR 拉取 Harness 镜像，NAS 无需构建。要验证某次构建，把 `.env.auth` 中的 `DSH_IMAGE` 设为 `ghcr.io/liuxingar/deepseek-harness:<完整提交 SHA>`，并在对应的 Actions 构建成功后拉取。
+从仓库根目录运行。默认从 GHCR 拉取 Harness 镜像，NAS 无需构建。要验证某次构建，把 `.env.auth` 中的 `DSH_IMAGE` 设为 `ghcr.io/liuxingar/deepseek-harness:<版本>-<运行编号>-<尝试次数>`，并在对应的 Actions 构建成功后拉取。
 
 ```sh
 docker compose --env-file .env.auth -f docker-compose.auth.yml pull
@@ -34,8 +34,12 @@ docker compose --env-file .env.auth -f docker-compose.auth.yml cp caddy:/data/ca
 
 打开配置中的 Harness HTTPS URL。首次访问应跳转到 Authelia，登录后返回 Harness。访问 Authelia 域名的 `/logout` 可退出账号，新请求和新建连接会重新检查会话。已经建立的 WebSocket 会保持到该连接结束。重启 Harness 不会重启 Authelia。这个单机配置的 Authelia 会话在内存中，重启 Authelia 后需要重新登录。
 
+## 登录会话时长
+
+在 `configuration.yml` 已有的 `session` 下设置 `inactivity`、`expiration` 和 `remember_me`。Authelia 默认空闲 `5m` 后过期，普通会话 Cookie 有效期为 `1h`，勾选「记住我」时的 Cookie 有效期为 `1M`。设为 `remember_me: -1` 可关闭「记住我」。修改时保留 `session.cookies`，重启 Authelia 生效。[Authelia 会话配置](https://www.authelia.com/configuration/session/introduction/)
+
 ## 接入与验证
 
-Compose 只发布 Caddy 的 HTTPS 端口。网关清除客户端提交的身份头和网关密钥头，从 Authelia 取得用户身份，再向内网 Harness 注入共享密钥。新版 Harness 通过认证 Provider 直接接受该身份。旧版首次打开首页时，由 Harness 在内网用当前启动 Token 签发原生 Cookie，浏览器只收到 Cookie 和干净的首页重定向。
+Compose 只发布 Caddy 的 HTTPS 端口。网关清除客户端提交的身份头和网关密钥头，从 Authelia 取得用户身份，再向内网 Harness 注入共享密钥。Harness 的认证 Provider 直接接受该身份，浏览器会话 Cookie 由 Authelia 管理。升级时一起替换 Harness 镜像和 Caddyfile。若回滚到使用原生 Cookie 换发的旧镜像，同时恢复与它匹配的 Caddyfile。
 
 部署后用无痕窗口访问首页、受保护的 API 和 WebSocket，确认只有登录后才能进入。登录后使用 `docker compose --env-file .env.auth -f docker-compose.auth.yml restart dsh-web`，确认刷新仍能进入。最后从 Authelia 退出，在新页面或新连接中确认会重新要求登录。插件本身可用 `node --test docker/auth/proxy-auth.test.mjs` 验证。

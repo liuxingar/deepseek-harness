@@ -19,7 +19,7 @@ If a container already uses the same data, stop it before switching and set the 
 
 ## Start the services
 
-Run these commands from the repository root. Compose pulls the Harness image from GHCR by default. To test a particular build, set `DSH_IMAGE` in `.env.auth` to `ghcr.io/liuxingar/deepseek-harness:<full commit SHA>` and pull the image after that Actions build succeeds.
+Run these commands from the repository root. Compose pulls the Harness image from GHCR by default. To test a particular build, set `DSH_IMAGE` in `.env.auth` to `ghcr.io/liuxingar/deepseek-harness:<version>-<run ID>-<attempt>` and pull the image after that Actions build succeeds.
 
 ```sh
 docker compose --env-file .env.auth -f docker-compose.auth.yml pull
@@ -34,8 +34,12 @@ docker compose --env-file .env.auth -f docker-compose.auth.yml cp caddy:/data/ca
 
 Open the configured Harness HTTPS URL. Authelia prompts you to sign in and redirects you back to Harness. To sign out, visit `/logout` on the Authelia hostname. New requests and connections require a valid session. Established WebSockets stay open until the connection ends. A Harness restart leaves Authelia running. This single-host setup stores Authelia sessions in memory, so restarting Authelia requires users to sign in again.
 
+## Session duration
+
+Set `inactivity`, `expiration`, and `remember_me` under the existing `session` section in `configuration.yml`. The Authelia defaults are `5m` of inactivity, `1h` for the ordinary session cookie, and `1M` for the cookie when “Remember me” is selected. Set `remember_me: -1` to disable that option. Preserve `session.cookies` when editing and restart Authelia to apply the settings. [Authelia session configuration](https://www.authelia.com/configuration/session/introduction/)
+
 ## Integration and verification
 
-Compose publishes only Caddy's HTTPS port. Caddy strips client-supplied identity and gateway-key headers, obtains the identity from Authelia, and injects the shared key on the private connection to Harness. Recent Harness versions use an authentication provider to accept the identity. Older versions exchange the current launch token on the private connection when the browser first requests the home page. The browser receives the native Cookie and a redirect to the clean home URL.
+Compose publishes only Caddy's HTTPS port. Caddy strips client-supplied identity and gateway-key headers, obtains the identity from Authelia, and injects the shared key on the private connection to Harness. The Harness authentication provider accepts that verified identity. Authelia owns the browser session cookie. Upgrade the Harness image and Caddyfile together. To roll back to an image that uses the native cookie exchange, restore its matching Caddyfile.
 
 After deployment, use a private window to check that the home page, protected APIs, and WebSocket connections require sign-in. Sign in and run `docker compose --env-file .env.auth -f docker-compose.auth.yml restart dsh-web`. Confirm that the page still loads after a refresh. Sign out of Authelia and confirm that a new page or connection requires sign-in again. Run `node --test docker/auth/proxy-auth.test.mjs` to test the plugin.

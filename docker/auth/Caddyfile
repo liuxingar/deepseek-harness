@@ -36,20 +36,6 @@ https://{$DSH_APP_HOST} {
 		respond @missingIdentity 401
 
 		redir /index.html / 302
-		@entry {
-			method GET
-			path /
-		}
-		reverse_proxy @entry dsh-web:3080 {
-			import harness_backend
-			@needsSession status 401
-			handle_response @needsSession {
-				rewrite * /.dsh-gateway-session?
-				reverse_proxy dsh-web:3080 {
-					import harness_backend
-				}
-			}
-		}
 		reverse_proxy dsh-web:3080 {
 			import harness_backend
 		}

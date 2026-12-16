@@ -1,6 +1,6 @@
 # 登录验证证据
 
-原部署证据对应引入账号密码登录的提交。工作流变更证据对应同一 fork 加新增的镜像登录检查。验证使用 Windows x64、Node.js 24.19.0、pnpm 11.28.5、Caddy 2.11.9 及临时账号和随机密钥。涉及认证插件、反向代理规则、Compose 网络或依赖版本的变更，需要复验关联条目。
+本地验证使用 Windows x64、Node.js 24.19.0、pnpm 11.28.5、Caddy 2.11.9、模拟账号和随机密钥。AUTH-001 至 AUTH-010 记录此前从源码构建的部署。
 
 | 证据 | 有效性 | 存储 | 验证和结果 |
 | --- | --- | --- | --- |
@@ -14,5 +14,8 @@
 | AUTH-008 | ACTIVE | CURRENT | 检查了 Actions 构建步骤使用 checkout 的实际提交生成 GHCR 镜像标签和 OCI revision，以及 NAS Compose 从 GHCR 拉镜像且没有本地构建项。运行 Docker 构建前执行的三项网关插件测试在本地通过。 |
 | AUTH-009 | ACTIVE | CURRENT | 2026-12-16 用编译后的 fork Harness 运行 [镜像登录检查](../docker/auth/smoke.mjs)。未认证请求和无效密钥被拒绝，旧版网关成功换发 Secure Cookie，首页和 WebSocket 均可访问。模拟的新版 Provider 路径也通过，缺少换发入口的对照场景正常失败。 |
 | AUTH-010 | ACTIVE | CURRENT | 2026-12-16 用临时 Git 仓库验证工作流的同步步骤。上游相同、仅上游工作流冲突、fork 保留文件冲突三种场景均按预期处理。 |
+| AUTH-011 | ACTIVE | CURRENT | 官方 npm 的 `latest` 指向 `0.3.0-rc.2`，发布包内存在 `lib/bin.js`。正式发布流程要求候选镜像通过网关登录检查。 |
+| AUTH-012 | ACTIVE | CURRENT | Provider 插件两项单元测试通过。对照服务验证镜像检查接受直接 Provider 登录、拒绝只支持旧 Cookie 换发的服务。 |
+| AUTH-013 | ACTIVE | CURRENT | 通用和群晖 Caddyfile 通过 `caddy adapt --validate`。实际 Caddy 使用模拟 Authelia 与 Harness，验证了身份头过滤、无会话跳转、原生登录入口拦截，以及有效会话的首页与 WebSocket 放行和过期会话的新握手拦截。 |
 
-待验证范围为新版工作流在 Actions 上合并并构建官方 master，以及对该 Linux 镜像运行网关登录检查。NAS 上的新版本实际登录和会话恢复需在升级后验证。退出对已经建立的 WebSocket 的行为见 [部署说明](../docker/auth/README.zh.md)。
+待验证范围为 Actions 上安装官方 npm 包并构建 Linux 镜像，以及对该镜像运行真实 Harness 登录检查。NAS 上的实际登录和会话恢复需在升级后复验。

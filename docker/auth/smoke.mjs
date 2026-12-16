@@ -70,23 +70,12 @@ assert.equal((await get('/', { 'remote-user': gateway['remote-user'] })).status,
 assert.equal((await get('/', { ...gateway, 'x-dsh-gateway-key': 'invalid' })).status, 401,
   'Harness must reject an invalid gateway key')
 
-let browserHeaders = gateway
-let index = await get('/', browserHeaders)
-let mode = 'authentication provider'
-if (index.status === 401) {
-  mode = 'native cookie exchange'
-  const exchange = await get('/.dsh-gateway-session', gateway)
-  assert.equal(exchange.status, 303, 'The legacy gateway must exchange the verified identity for a browser cookie')
-  assert.equal(exchange.headers.location, './', 'The browser must return to the clean index URL')
-  const cookie = exchange.headers['set-cookie']?.find(value => value.startsWith('dsh-auth-'))
-  assert.ok(cookie && /;\s*Secure(?:;|$)/iu.test(cookie) && /;\s*HttpOnly(?:;|$)/iu.test(cookie),
-    'The legacy gateway must issue a Secure, HttpOnly Harness cookie')
-  browserHeaders = { ...gateway, cookie: cookie.split(';', 1)[0] }
-  index = await get('/', browserHeaders)
-}
-assert.equal(index.status, 200, 'A signed-in user must be able to load Harness')
+const index = await get('/', gateway)
+assert.equal(index.status, 200, 'The gateway provider must admit the verified identity directly')
+assert.equal(index.headers['set-cookie']?.some(value => value.startsWith('dsh-auth-')) ?? false, false,
+  'Gateway authentication must not issue a Harness browser cookie')
 assert.match(index.headers['content-type'] ?? '', /^text\/html\b/u, 'The response must be the Harness HTML index')
-const socket = await handshake(browserHeaders)
+const socket = await handshake(gateway)
 assert.equal(socket.status, 101, 'A signed-in user must be able to connect over WebSocket')
 assert.equal(socket.headers['sec-websocket-accept'], socket.accept, 'Harness must complete the WebSocket handshake')
-console.log(`Harness gateway smoke passed using ${mode}.`)
+console.log('Harness gateway smoke passed using the authentication provider.')
