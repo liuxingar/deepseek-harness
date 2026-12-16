@@ -19,3 +19,5 @@
 | AUTH-013 | ACTIVE | CURRENT | 通用和群晖 Caddyfile 通过 `caddy adapt --validate`。实际 Caddy 使用模拟 Authelia 与 Harness，验证了身份头过滤、无会话跳转、原生登录入口拦截，以及有效会话的首页与 WebSocket 放行和过期会话的新握手拦截。 |
 
 待验证范围为 Actions 上安装官方 npm 包并构建 Linux 镜像，以及对该镜像运行真实 Harness 登录检查。NAS 上的实际登录和会话恢复需在升级后复验。
+
+浏览器镜像的 [Actions 发布检查](../.github/workflows/docker-browser-build.yml) 验证网关登录和 Chromium 测试 Cookie 在两次容器启动之间保留。群晖本机的沙箱启动与网站登录恢复需要部署后验证。

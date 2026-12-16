@@ -24,3 +24,11 @@ GitHub Actions 安装官方 npm 包 `@deepseek-ai/dsh`，把 CLI、Docker 配置
 | `entrypoint.sh` 和 `docker-patch.yml` | 启动 Web profile、配置监听地址和数据目录 |
 | `docker/auth/cordis.patch.yml` 和 `docker/auth/proxy-auth.mjs` | 注册网关认证 Provider |
 | `.github/workflows/docker-build.yml` | 查询官方版本、构建候选镜像、验证登录并发布 |
+
+## 带 Chromium 的镜像
+
+浏览器版使用 `ghcr.io/liuxingar/deepseek-harness-browser:latest`。沿用现有 Compose，将 Harness 服务的镜像地址换成该地址，并保留容器的 `/data` 挂载。浏览器工具由 Web profile 自动加载，Chromium 将网站登录数据写到 `/data/browser-profile`。重建容器会复用挂载中的用户目录，网站仍可让会话过期。备份应保护这个目录中的登录数据。
+
+**Build and Push Browser Image** 可在首次发布或维护时手动运行。定时任务只在官方仓库 master 或官方 npm 发布版本与上次发布不同时构建。镜像使用已发布的 npm 版本，官方仓库的源码提交发布到 npm 后才进入运行时。
+
+浏览器使用 Chromium 沙箱。如果 Docker 的默认 seccomp 规则拒绝 Chromium 创建沙箱，给 Harness 服务配置 Playwright 的 seccomp 文件。发布检查使用该文件执行首页及 WebSocket 登录检查，并通过两次容器启动验证 Chromium 能读回同一个挂载中的测试 Cookie。

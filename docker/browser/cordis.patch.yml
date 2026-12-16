@@ -1,0 +1,15 @@
+- insert:
+    - id: nas-browser-mcp
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: nas-browser
+        transport: stdio
+        command: /usr/local/bin/node
+        args:
+          - /opt/playwright-mcp/node_modules/@playwright/mcp/cli.js
+          - --headless
+          - --executable-path
+          - /usr/bin/chromium
+          - --user-data-dir
+          - /data/browser-profile
+          - --sandbox

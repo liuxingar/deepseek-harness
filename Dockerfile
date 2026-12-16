@@ -9,7 +9,7 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 RUN npm install --omit=dev --no-audit --no-fund --save-exact --engine-strict "@deepseek-ai/dsh@${DSH_VERSION}"
 
-FROM node:24-slim
+FROM node:24-slim AS runtime
 
 # Harness uses pnpm to install external plugins.
 ENV COREPACK_HOME=/opt/corepack
@@ -35,3 +35,14 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=5 \
   CMD node -e "fetch('http://' + require('node:os').hostname() + ':3080').catch(() => process.exit(1))"
 
 ENTRYPOINT ["/bin/sh", "/app/entrypoint.sh"]
+
+FROM runtime AS browser
+ARG PLAYWRIGHT_MCP_VERSION=0.0.87
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends chromium fonts-noto-cjk && \
+    rm -rf /var/lib/apt/lists/*
+RUN npm install --prefix /opt/playwright-mcp --omit=dev --no-audit --no-fund --save-exact "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}"
+COPY docker/browser/cordis.patch.yml /app/docker/browser/cordis.patch.yml
+RUN printf '\n' >> /app/docker-patch.yml && cat /app/docker/browser/cordis.patch.yml >> /app/docker-patch.yml
+
+FROM runtime AS standard

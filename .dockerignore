@@ -6,3 +6,5 @@
 !docker/auth/
 !docker/auth/cordis.patch.yml
 !docker/auth/proxy-auth.mjs
+!docker/browser/
+!docker/browser/cordis.patch.yml
