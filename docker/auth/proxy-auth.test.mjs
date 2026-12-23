@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { test } from 'node:test'
-import { apply } from './proxy-auth.mjs'
+import { apply, inject } from './proxy-auth.mjs'
 
 const secret = randomBytes(32).toString('hex')
 const gatewayHeaders = { 'x-dsh-gateway-key': secret, 'remote-user': 'operator' }
+
+test('injects the current Connection authentication service', () => {
+  assert.deepEqual(inject, ['connection', 'connection:authentication'])
+})
 
 function context() {
   const peer = { principal: { kind: 'owner' } }

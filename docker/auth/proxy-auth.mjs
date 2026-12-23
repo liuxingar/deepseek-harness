@@ -5,7 +5,7 @@ const secretFormat = /^[a-f0-9]{64}$/u
 const userFormat = /^[A-Za-z0-9_.@-]{1,128}$/u
 
 export const name = 'docker-gateway-auth'
-export const inject = ['connection', 'connection.authentication']
+export const inject = ['connection', 'connection:authentication']
 
 function readHeader(headers, name) {
   return headers instanceof Headers ? headers.get(name) : headers[name]

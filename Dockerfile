@@ -1,6 +1,6 @@
-FROM node:24-slim AS installer
+FROM node:24.22.3-slim AS installer
 
-ARG DSH_VERSION=0.3.0-rc.2
+ARG DSH_VERSION=0.4.0-alpha.1
 WORKDIR /app
 
 # Native dependencies can use node-gyp when a prebuilt binary is unavailable.
@@ -9,7 +9,7 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 RUN npm install --omit=dev --no-audit --no-fund --save-exact --engine-strict "@deepseek-ai/dsh@${DSH_VERSION}"
 
-FROM node:24-slim AS runtime
+FROM node:24.22.3-slim AS runtime
 
 # Harness uses pnpm to install external plugins.
 ENV COREPACK_HOME=/opt/corepack

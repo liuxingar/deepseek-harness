@@ -1,23 +1,25 @@
-# 登录验证证据
+# 登录封装升级证据
 
-本地验证使用 Windows x64、Node.js 24.19.0、pnpm 11.28.5、Caddy 2.11.9、模拟账号和随机密钥。AUTH-001 至 AUTH-010 记录此前从源码构建的部署。
+当前升级基线是上游 `deepseek-ai/deepseek-harness` 提交 `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`，源码版本 `0.4.0-alpha.1`。本地 fork 仍处于未提交工作树，基点是 `master@08ca3860e35302d3f6346b902ea8cd602e8433e0`。`0.4.0-alpha.1` 已发布到 npm 的 `alpha` dist-tag，要求 Node.js `^24.22.3`；`latest` 仍是 `0.3.0-rc.4`。
 
-| 证据 | 有效性 | 存储 | 验证和结果 |
-| --- | --- | --- | --- |
-| AUTH-001 | ACTIVE | CURRENT | [插件测试](../docker/auth/proxy-auth.test.mjs) 起初因模块不存在而失败。实现后 `node --test docker/auth/proxy-auth.test.mjs` 三项通过，覆盖网关身份校验、错误密钥、旧版 Cookie 换发和干净重定向。 |
-| AUTH-002 | ACTIVE | CURRENT | `pnpm exec vitest run packages/client/connection/tests/browser-auth.host.spec.ts` 十项通过，覆盖原有浏览器和 API 凭据行为。 |
-| AUTH-003 | ACTIVE | CURRENT | 用实际 Caddy 加模拟 Authelia 和 Harness，验证了未登录时拦截首页、API 和 WebSocket、清除伪造请求头、成功换发 Secure Cookie、已登录时放行，以及会话失效后拒绝新请求和握手。 |
-| AUTH-004 | ACTIVE | CURRENT | [Compose](../docker-compose.auth.yml) 和 [Authelia 配置](../docker/auth/configuration.example.yml) 通过对应的官方 JSON Schema 验证。另检查了端口发布、服务网络、数据卷映射和 Cordis overlay 的 YAML 结构。 |
-| AUTH-005 | ACTIVE | CURRENT | `dsh web --dump-config` 合并两层 Docker overlay 后，解析到本地插件文件，并关闭 WebApp 的启动链接打印和自动开浏览器。Caddyfile 通过 `caddy adapt`，入口脚本通过 `bash -n`。 |
-| AUTH-006 | ACTIVE | CURRENT | `pnpm run build` 的十道构建检查全部通过，包含 Host、Client 和 Web 构建及类型检查。产物版本为 `0.2.2-rc.1`，适用于当前 Windows checkout。 |
-| AUTH-007 | ACTIVE | CURRENT | 在独立临时目录启动构建后的 Harness CLI 并加载认证 overlay。真实 HTTP 请求验证了未认证的路由和 API 返回 401、可信网关请求换发原生 Secure Cookie、已签发 Cookie 在 Harness 进程重启后仍可认证首页。 |
-| AUTH-008 | ACTIVE | CURRENT | 检查了 Actions 构建步骤使用 checkout 的实际提交生成 GHCR 镜像标签和 OCI revision，以及 NAS Compose 从 GHCR 拉镜像且没有本地构建项。运行 Docker 构建前执行的三项网关插件测试在本地通过。 |
-| AUTH-009 | ACTIVE | CURRENT | 2026-12-16 用编译后的 fork Harness 运行 [镜像登录检查](../docker/auth/smoke.mjs)。未认证请求和无效密钥被拒绝，旧版网关成功换发 Secure Cookie，首页和 WebSocket 均可访问。模拟的新版 Provider 路径也通过，缺少换发入口的对照场景正常失败。 |
-| AUTH-010 | ACTIVE | CURRENT | 2026-12-16 用临时 Git 仓库验证工作流的同步步骤。上游相同、仅上游工作流冲突、fork 保留文件冲突三种场景均按预期处理。 |
-| AUTH-011 | ACTIVE | CURRENT | 官方 npm 的 `latest` 指向 `0.3.0-rc.2`，发布包内存在 `lib/bin.js`。正式发布流程要求候选镜像通过网关登录检查。 |
-| AUTH-012 | ACTIVE | CURRENT | Provider 插件两项单元测试通过。对照服务验证镜像检查接受直接 Provider 登录、拒绝只支持旧 Cookie 换发的服务。 |
-| AUTH-013 | ACTIVE | CURRENT | 通用和群晖 Caddyfile 通过 `caddy adapt --validate`。实际 Caddy 使用模拟 Authelia 与 Harness，验证了身份头过滤、无会话跳转、原生登录入口拦截，以及有效会话的首页与 WebSocket 放行和过期会话的新握手拦截。 |
+| 证据 | 有效性 | 存储 | 适用版本/状态 | 验证和结果 |
+| --- | --- | --- | --- | --- |
+| AUTH-001 | SUPERSEDED | CURRENT | 旧 fork 基线 `0.3.0-rc.2` | 旧版网关插件测试，已由 UPG-001 替代。 |
+| AUTH-002 | STALE | CURRENT | 旧 fork 基线 | 浏览器认证模块测试；上游核心和依赖已升级，需要在 Node.js `24.22.3` 环境重新执行。 |
+| AUTH-003 | STALE | CURRENT | 旧 fork 基线 | Caddy、Authelia 和 Harness 登录闭环；上游运行时已变化，需要升级镜像复验。 |
+| AUTH-004 | STALE | CURRENT | 旧 fork 基线 | Compose/Authelia schema 和卷结构检查；认证服务及运行时已变化，需要重新验证。 |
+| AUTH-005 | STALE | CURRENT | 旧 fork 基线 | overlay、Caddyfile 和入口脚本检查；本次已修改 overlay 和启动参数。 |
+| AUTH-006 | STALE | CURRENT | `0.2.2-rc.1` | 旧版本构建检查，不适用于 `0.4.0-alpha.1`。 |
+| AUTH-007 | STALE | CURRENT | 旧 fork 构建产物 | 编译产物 HTTP 登录闭环，不适用于新的 npm 包。 |
+| AUTH-008 | STALE | CURRENT | 旧 Actions 流程 | 旧版本镜像流程检查；发布通道已从 `latest` 调整为 `alpha`。 |
+| AUTH-009 | STALE | CURRENT | 2026-12-16 旧构建 | 旧镜像登录 smoke，不适用于本次升级。 |
+| AUTH-010 | STALE | CURRENT | 旧工作流 | 旧同步工作流检查；本次仅记录为历史参考。 |
+| AUTH-011 | STALE | CURRENT | npm `latest`=`0.3.0-rc.2` | 版本事实已过期；当前 npm `latest`=`0.3.0-rc.4`，`alpha`=`0.4.0-alpha.1`。 |
+| AUTH-012 | STALE | CURRENT | 旧 Provider 实现 | Provider 单测对应旧服务注入名。 |
+| AUTH-013 | STALE | CURRENT | 旧 Caddy/认证闭环 | Caddy 真实登录闭环尚未对升级后的镜像复验。 |
+| UPG-001 | ACTIVE | CURRENT | `0.4.0-alpha.1`，当前工作树 | [网关 Provider 测试](../docker/auth/proxy-auth.test.mjs)：`node --test docker/auth/proxy-auth.test.mjs`，3/3 通过；覆盖新 `connection:authentication` 注入、认证成功/拒绝和无效密钥。 |
+| UPG-002 | ACTIVE | CURRENT | `0.4.0-alpha.1`，当前工作树 | `sh -n entrypoint.sh` 和 `sh -n docker/check-image-release.sh` 通过；所有插件 `inject` 数组均使用 `connection:authentication`，运行时通过 `ctx.connection.authentication` 访问嵌套服务。 |
+| UPG-003 | ACTIVE | CURRENT | npm registry | `npm view @deepseek-ai/dsh@alpha` 返回 `0.4.0-alpha.1`，其 Node.js 要求为 `^24.22.3`；`npm view @deepseek-ai/dsh@latest` 返回 `0.3.0-rc.4`。 |
+| UPG-004 | ACTIVE | CURRENT | 当前工作树 | `git diff --check` 无空白错误；仅报告 `.gitignore` 的既有换行转换提示。 |
 
-待验证范围为 Actions 上安装官方 npm 包并构建 Linux 镜像，以及对该镜像运行真实 Harness 登录检查。NAS 上的实际登录和会话恢复需在升级后复验。
-
-浏览器镜像的 [Actions 发布检查](../.github/workflows/docker-browser-build.yml) 验证网关登录和 Chromium 测试 Cookie 在两次容器启动之间保留。群晖本机的沙箱启动与网站登录恢复需要部署后验证。
+尚未执行 Docker Compose 解析、Linux 镜像构建、容器 HTTP/WebSocket smoke、Caddy 实际登录闭环和 NAS 覆盖升级验证，因为当前环境没有 Docker/Caddy，且本机 Node.js 是 `24.19.0`，低于新上游要求的 `24.22.3`。因此当前状态是代码和定点验证完成，未达到镜像或 NAS 发布完成。

@@ -29,9 +29,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check for a new official npm release
+      - name: Check for a new official npm alpha release
         id: release
-        run: bash docker/check-image-release.sh "$IMAGE"
+        run: bash docker/check-image-release.sh "$IMAGE" alpha
 
       - uses: docker/setup-buildx-action@v3
         if: steps.release.outputs.tag != ''

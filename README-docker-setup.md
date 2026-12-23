@@ -4,7 +4,7 @@ GitHub Actions 安装官方 npm 包 `@deepseek-ai/dsh`，把 CLI、Docker 配置
 
 ## 构建和发布
 
-普通版和浏览器版分别在北京时间 05:00 和 05:25 检查 npm 的 `@deepseek-ai/dsh@latest`。只有该版本比对应 GHCR 镜像已使用的版本更新发布，才构建并发布镜像。手动运行工作流也执行同一检查。手动本地构建可用 `docker build --build-arg DSH_VERSION=0.3.0-rc.2 -t deepseek-harness:test .`。
+普通版和浏览器版分别在北京时间 05:00 和 05:25 检查 npm 的 `@deepseek-ai/dsh@alpha`。当前工作流跟随上游预发布通道，把通过检查的 alpha 版本标记为镜像 `latest`；如果要回到稳定通道，把两个工作流的 `alpha` 参数改为 `latest`。只有目标版本比对应 GHCR 镜像已使用的版本更新发布，才构建并发布镜像。手动运行工作流也执行同一检查。镜像固定使用上游要求的 Node.js `24.22.3`。手动本地构建可用 `docker build --build-arg DSH_VERSION=0.4.0-alpha.1 -t deepseek-harness:test .`；上游 Git 版本只有在发布到 npm 后才会进入该镜像流程。
 
 发布前，Actions 启动候选容器，确认首页和 WebSocket 拒绝未认证访问，且合法网关身份可以直接加载首页和建立 WebSocket。验证通过后发布 `<版本>-<运行编号>-<尝试次数>` 标签，并更新 `latest` 和 `master`。OCI 标签记录官方包版本和 fork 的构建提交。需要固定部署版本时，从成功的构建中取具体镜像标签。
 
@@ -14,7 +14,7 @@ GitHub Actions 安装官方 npm 包 `@deepseek-ai/dsh`，把 CLI、Docker 配置
 
 使用账号密码登录时，参照 [Caddy + Authelia 部署说明](docker/auth/README.zh.md)。Harness 镜像和对应的 Caddyfile 一起升级。如果由群晖反向代理终止 HTTPS，Caddy 应继续使用该部署的 HTTP 监听和外部地址转发配置。沿用原 Compose 的数据目录、端口和环境变量。
 
-使用 Harness 的原生 Token 模式时，可继续用 `docker-compose.yml` 和 `.env.example` 部署。
+使用 Harness 的原生 Token 模式时，可继续用 `docker-compose.yml` 和 `.env.example` 部署。普通版现在也将会话、附件和 JSON 存储持久化到 `DSH_SESSIONS` 对应的 `/data` 目录。
 
 ## 构建文件
 

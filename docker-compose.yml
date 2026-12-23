@@ -26,6 +26,8 @@ services:
       # http://192.168.50.100:16200。设置后启动日志、DSH_WEB_URL 与 agent
       # 上下文都显示该地址（官方 --public-url）；留空则显示容器内网地址。
       DSH_LAN_URL: ${DSH_LAN_URL:-}
+      # 0.4.x Web profile 默认关闭产品遥测；需要时可在 .env 中设为 0。
+      DSH_TELEMETRY_DISABLED: ${DSH_TELEMETRY_DISABLED:-1}
     volumes:
       # agent 工作区（NAS 真实路径，在 .env 的 DSH_WORKSPACE 里配置）
       # 提示：dsh 通过 UI 目录选择器选工作目录，容器内请选择 /workspace
@@ -33,6 +35,8 @@ services:
       # dsh 配置/凭据/会话数据（NAS 真实路径，在 .env 的 DSH_DATA 里配置）
       # 必须挂到 /app/.dsh（即 DSH_HOME），挂错目录会导致配置丢失
       - "${DSH_DATA:-./data}:/app/.dsh"
+      # 会话、附件和 JSON 存储（必须持久化）
+      - "${DSH_SESSIONS:-./sessions}:/data"
     restart: unless-stopped
     # 限制内存，防止失控（群晖内存大可以调大）
     deploy:

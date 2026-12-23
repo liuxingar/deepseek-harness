@@ -10,6 +10,10 @@
   config:
     host: !!js process.env.DSH_BIND_HOST || '127.0.0.1'
     port: 3080
+    tls: !!js ctx.webStartup.tls
+    compression: gzip
+    compressionLevel: 1
+    compressionThresholdBytes: 1024
 - id: connection
   config:
     trustedHosts: !!js "[...(process.env.DSH_TRUSTED_HOSTS || '').split(',').map(s => s.trim()).filter(Boolean), ...ctx.webStartup.trustedHosts]"

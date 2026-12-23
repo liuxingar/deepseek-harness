@@ -2,12 +2,13 @@
 set -euo pipefail
 
 image=${1:?Pass the GHCR image name}
+channel=${2:-latest}
 package=@deepseek-ai/dsh
 registry=https://registry.npmjs.org
-version=$(npm view --registry="$registry" "$package@latest" version)
+version=$(npm view --registry="$registry" "$package@$channel" version)
 version_pattern='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$'
 if [[ ! "$version" =~ $version_pattern ]]; then
-  echo "::error::npm did not return a supported version for $package@latest."
+  echo "::error::npm did not return a supported version for $package@$channel."
   exit 1
 fi
 

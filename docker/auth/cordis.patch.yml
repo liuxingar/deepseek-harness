@@ -1,5 +1,7 @@
 - id: web-runtime
   config:
+    publicUrl: !!js ctx.webStartup.publicUrl
+    surfaceContext: true
     openBrowser: false
     printUrl: false
 - insert:
