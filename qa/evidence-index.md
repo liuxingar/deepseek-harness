@@ -19,7 +19,7 @@
 | AUTH-013 | STALE | CURRENT | 旧 Caddy/认证闭环 | Caddy 真实登录闭环尚未对升级后的镜像复验。 |
 | UPG-001 | ACTIVE | CURRENT | `0.4.0-alpha.1`，当前工作树 | [网关 Provider 测试](../docker/auth/proxy-auth.test.mjs)：`node --test docker/auth/proxy-auth.test.mjs`，3/3 通过；覆盖新 `connection:authentication` 注入、认证成功/拒绝和无效密钥。 |
 | UPG-002 | ACTIVE | CURRENT | `0.4.0-alpha.1`，当前工作树 | `sh -n entrypoint.sh` 和 `sh -n docker/check-image-release.sh` 通过；所有插件 `inject` 数组均使用 `connection:authentication`，运行时通过 `ctx.connection.authentication` 访问嵌套服务。 |
-| UPG-003 | ACTIVE | CURRENT | npm registry | `npm view @deepseek-ai/dsh@alpha` 返回 `0.4.0-alpha.1`，其 Node.js 要求为 `^24.22.3`；`npm view @deepseek-ai/dsh@latest` 返回 `0.3.0-rc.4`。 |
+| UPG-003 | ACTIVE | CURRENT | npm registry | `npm view @deepseek-ai/dsh dist-tags` 返回当前 `alpha`、`latest`、`next` 通道；版本检查脚本会读取全部 dist-tag 和发布时间，选择最新发布版本，避免旧通道降级。当前 `alpha`=`0.4.0-alpha.1`，`latest`=`0.3.0-rc.4`，`next`=`0.3.0-rc.5`；新包要求 Node.js `^24.22.3`。 |
 | UPG-004 | ACTIVE | CURRENT | 当前工作树 | `git diff --check` 无空白错误；仅报告 `.gitignore` 的既有换行转换提示。 |
 
 尚未执行 Docker Compose 解析、Linux 镜像构建、容器 HTTP/WebSocket smoke、Caddy 实际登录闭环和 NAS 覆盖升级验证，因为当前环境没有 Docker/Caddy，且本机 Node.js 是 `24.19.0`，低于新上游要求的 `24.22.3`。因此当前状态是代码和定点验证完成，未达到镜像或 NAS 发布完成。

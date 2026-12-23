@@ -31,9 +31,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check for a new official npm alpha release
+      - name: Check for a new official npm release on any dist-tag
         id: release
-        run: bash docker/check-image-release.sh "$IMAGE" alpha
+        run: bash docker/check-image-release.sh "$IMAGE"
 
       - name: Test gateway provider
         if: steps.release.outputs.tag != ''

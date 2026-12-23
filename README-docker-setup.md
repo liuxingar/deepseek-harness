@@ -4,7 +4,7 @@ GitHub Actions 安装官方 npm 包 `@deepseek-ai/dsh`，把 CLI、Docker 配置
 
 ## 构建和发布
 
-普通版和浏览器版分别在北京时间 05:00 和 05:25 检查 npm 的 `@deepseek-ai/dsh@alpha`。当前工作流跟随上游预发布通道，把通过检查的 alpha 版本标记为镜像 `latest`；如果要回到稳定通道，把两个工作流的 `alpha` 参数改为 `latest`。只有目标版本比对应 GHCR 镜像已使用的版本更新发布，才构建并发布镜像。手动运行工作流也执行同一检查。镜像固定使用上游要求的 Node.js `24.22.3`。手动本地构建可用 `docker build --build-arg DSH_VERSION=0.4.0-alpha.1 -t deepseek-harness:test .`；上游 Git 版本只有在发布到 npm 后才会进入该镜像流程。
+普通版和浏览器版分别在北京时间 05:00 和 05:25 检查 npm 包的全部 dist-tag（例如 `alpha`、`beta`、`stable`、`latest` 和 `next`）。任一通道指向新发布版本都会触发构建，脚本按 npm 发布时间选择最新版本，并统一更新 GHCR 的 `latest`；旧通道不会让镜像回退。只有目标版本比对应 GHCR 镜像已使用的版本更新发布，才构建并发布镜像。手动运行工作流也执行同一检查。镜像固定使用上游要求的 Node.js `24.22.3`。手动本地构建可用 `docker build --build-arg DSH_VERSION=0.4.0-alpha.1 -t deepseek-harness:test .`；上游 Git 版本只有在发布到 npm 后才会进入该镜像流程。
 
 发布前，Actions 启动候选容器，确认首页和 WebSocket 拒绝未认证访问，且合法网关身份可以直接加载首页和建立 WebSocket。验证通过后发布 `<版本>-<运行编号>-<尝试次数>` 标签，并更新 `latest` 和 `master`。OCI 标签记录官方包版本和 fork 的构建提交。需要固定部署版本时，从成功的构建中取具体镜像标签。
 
